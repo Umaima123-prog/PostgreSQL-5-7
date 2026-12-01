@@ -1,0 +1,43 @@
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=2047.75..2101.04 rows=1938 width=76) (actual time=17.237..17.744 rows=245.00 loops=1)
+   Group Key: (((r.shipped_at AT TIME ZONE 'Asia/Karachi'::text))::date), w.name, p.sku
+   Buffers: shared hit=1809 read=6
+   ->  Sort  (cost=2047.75..2052.59 rows=1938 width=72) (actual time=17.228..17.309 rows=2789.00 loops=1)
+         Sort Key: (((r.shipped_at AT TIME ZONE 'Asia/Karachi'::text))::date), w.name, p.sku
+         Sort Method: quicksort  Memory: 227kB
+         Buffers: shared hit=1809 read=6
+         ->  Hash Join  (cost=114.77..1941.93 rows=1938 width=72) (actual time=10.242..14.460 rows=2789.00 loops=1)
+               Hash Cond: (r.warehouse_id = w.id)
+               Buffers: shared hit=1809 read=6
+               ->  Hash Join  (cost=85.65..1898.00 rows=1938 width=48) (actual time=10.200..12.757 rows=2789.00 loops=1)
+                     Hash Cond: (l.product_id = p.id)
+                     Buffers: shared hit=1808 read=6
+                     ->  Hash Join  (cost=60.35..1867.58 rows=1938 width=20) (actual time=10.179..12.240 rows=2789.00 loops=1)
+                           Hash Cond: (l.reservation_id = r.id)
+                           Buffers: shared hit=1807 read=6
+                           ->  Seq Scan on reservation_lines l  (cost=0.00..1544.15 rows=100215 width=12) (actual time=0.009..3.971 rows=100215.00 loops=1)
+                                 Buffers: shared hit=542
+                           ->  Hash  (cost=48.26..48.26 rows=967 width=16) (actual time=0.789..0.789 rows=1382.00 loops=1)
+                                 Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 81kB
+                                 Buffers: shared hit=1265 read=6
+                                 ->  Index Scan using reservations_shipped_at_idx on reservations r  (cost=0.29..48.26 rows=967 width=16) (actual time=0.058..0.597 rows=1382.00 loops=1)
+                                       Index Cond: ((shipped_at >= '2026-11-10 00:00:00+05'::timestamp with time zone) AND (shipped_at < '2026-11-17 00:00:00+05'::timestamp with time zone))
+                                       Index Searches: 1
+                                       Buffers: shared hit=1265 read=6
+                     ->  Hash  (cost=16.80..16.80 rows=680 width=36) (actual time=0.013..0.013 rows=7.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=1
+                           ->  Seq Scan on products p  (cost=0.00..16.80 rows=680 width=36) (actual time=0.009..0.009 rows=7.00 loops=1)
+                                 Buffers: shared hit=1
+               ->  Hash  (cost=18.50..18.50 rows=850 width=36) (actual time=0.026..0.026 rows=8.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on warehouses w  (cost=0.00..18.50 rows=850 width=36) (actual time=0.021..0.022 rows=8.00 loops=1)
+                           Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=52 read=1
+ Planning Time: 4.252 ms
+ Execution Time: 17.860 ms
+(39 rows)
+

@@ -1,0 +1,101 @@
+Scenario 2_same_payload_A_rolls_back  (request id t-ai-rollback, A ends with ROLLBACK, B quantity 4)
+
+==================== SETUP ====================
+Pager usage is off.
+DELETE 1
+DELETE 1
+DELETE 1
+DELETE 1
+INSERT 0 1
+INSERT 0 1
+--- starting state (expect on_hand 10, reserved 0, available 10)
+ warehouse  |   sku   | on_hand | reserved | available 
+------------+---------+---------+----------+-----------
+ T-AIReview | SKU-001 |      10 |        0 |        10
+(1 row)
+
+
+==================== SESSION A ====================
+Pager usage is off.
+BEGIN
+ session | reserve_called 
+---------+----------------
+ A       | 16:02:56.418
+(1 row)
+
+ out_reservation_id | replayed 
+--------------------+----------
+              50038 | f
+(1 row)
+
+A: reservation row inserted but NOT committed, holding the transaction for 6 s
+ pg_sleep 
+----------
+ 
+(1 row)
+
+ session | ending_with  |  action  
+---------+--------------+----------
+ A       | 16:03:02.452 | ROLLBACK
+(1 row)
+
+ROLLBACK
+
+==================== SESSION B ====================
+Pager usage is off.
+SET
+ session | reserve_called 
+---------+----------------
+ B       | 16:02:57.802
+(1 row)
+
+Timing is on.
+ out_reservation_id | replayed 
+--------------------+----------
+              50039 | f
+(1 row)
+
+Time: 4660.531 ms (00:04.661)
+Timing is off.
+ session | reserve_returned 
+---------+------------------
+ B       | 16:03:02.47
+(1 row)
+
+
+==================== MONITOR (taken about 1.5 s after B started, while A was still open) ====================
+Pager usage is off.
+--- what sessions A and B are doing right now
+ session | pid  | state  | wait_event_type |  wait_event   | blocked_by |                        current_query                         
+---------+------+--------+-----------------+---------------+------------+--------------------------------------------------------------
+ task1_A | 9896 | active | Timeout         | PgSleep       | {}         | SELECT pg_sleep(6);
+ task1_B | 4100 | active | Lock            | transactionid | {9896}     | SELECT * FROM reserve_stock('t-ai-rollback', 29, jsonb_build
+(2 rows)
+
+--- locks that are requested but not granted
+ session |   locktype    |   mode    | granted | transactionid 
+---------+---------------+-----------+---------+---------------
+ task1_B | transactionid | ShareLock | f       |           978
+(1 row)
+
+
+==================== FINAL STATE ====================
+Pager usage is off.
+--- reservations in T-AIReview (a double hold would show 2 rows)
+  id   |  request_id   | status  | lines | units 
+-------+---------------+---------+-------+-------
+ 50039 | t-ai-rollback | pending |     1 |     4
+(1 row)
+
+--- stock (a double hold would show reserved 8)
+ warehouse  |   sku   | on_hand | reserved | available 
+------------+---------+---------+----------+-----------
+ T-AIReview | SKU-001 |      10 |        4 |         6
+(1 row)
+
+--- consistency: inventory.reserved must equal the sum of pending lines
+ inventory_reserved | pending_line_units 
+--------------------+--------------------
+                  4 |                  4
+(1 row)
+

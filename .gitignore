@@ -1,0 +1,20 @@
+# secrets: never commit real connection settings or passwords
+.env
+pgpass.conf
+*.pgpass
+
+# temporary files left by the PowerShell test runners if they are interrupted
+task1_ai_review/results/tmp*
+task2_regression/results/tmp*
+
+# personal recording notes, not part of the submission
+video_script.md
+
+# editor / OS files
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store
+
+# screen recordings are too large for GitHub (100 MB limit)
+*.mp4

@@ -1,0 +1,47 @@
+Negative check 2026-12-01 13:47:45: session B run WITHOUT session A, so its reservation succeeds. The test must report FAIL.
+
+===== reg_setup.sql
+Pager usage is off.
+DELETE 1
+DELETE 1
+DELETE 1
+DELETE 1
+INSERT 0 1
+INSERT 0 1
+--- starting stock (on_hand 5, reserved 0, available 5)
+ warehouse |   sku   | on_hand | reserved | available 
+-----------+---------+---------+----------+-----------
+ T-RegRace | SKU-001 |       5 |        0 |         5
+(1 row)
+
+psql exit code 0
+
+===== reg_session_b.sql
+Pager usage is off.
+SET
+ session | reserve_called 
+---------+----------------
+ B       | 13:47:45.492
+(1 row)
+
+psql:C:/warehouse-reservations/task2_regression/reg_session_b.sql:47: WARNING:  FAIL (session B): t-reg-b was reserved, stock was oversold
+DO
+psql exit code 0
+
+===== reg_check.sql
+Pager usage is off.
+--- final stock (expected: on_hand 5, reserved 4, available 1)
+ warehouse |   sku   | on_hand | reserved | available 
+-----------+---------+---------+----------+-----------
+ T-RegRace | SKU-001 |       5 |        4 |         1
+(1 row)
+
+--- reservations (expected: only t-reg-a, pending, 4 units)
+ request_id | status  | units 
+------------+---------+-------
+ t-reg-b    | pending |     4
+(1 row)
+
+psql:C:/warehouse-reservations/task2_regression/reg_check.sql:58: ERROR:  FAIL: expected only reservation t-reg-a:pending, got t-reg-b:pending
+CONTEXT:  PL/pgSQL function inline_code_block line 22 at RAISE
+psql exit code 3

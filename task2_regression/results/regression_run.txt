@@ -1,0 +1,75 @@
+Oversell race regression test   2026-12-01 13:57:28
+Expected: B fails with 'insufficient stock ... requested 4, available 1'; final stock 5/4/1; only t-reg-a exists
+
+==================== SETUP (psql exit code 0) ====================
+Pager usage is off.
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 0
+INSERT 0 1
+INSERT 0 1
+--- starting stock (on_hand 5, reserved 0, available 5)
+ warehouse |   sku   | on_hand | reserved | available 
+-----------+---------+---------+----------+-----------
+ T-RegRace | SKU-001 |       5 |        0 |         5
+(1 row)
+
+
+==================== SESSION A (psql exit code 0) ====================
+Pager usage is off.
+BEGIN
+ session | reserve_called 
+---------+----------------
+ A       | 13:57:29.505
+(1 row)
+
+ out_reservation_id | replayed 
+--------------------+----------
+              50022 | f
+(1 row)
+
+A: 4 units reserved, row lock held, committing in 5 s
+ pg_sleep 
+----------
+ 
+(1 row)
+
+ session |  committing  
+---------+--------------
+ A       | 13:57:34.581
+(1 row)
+
+COMMIT
+
+==================== SESSION B (psql exit code 0) ====================
+Pager usage is off.
+SET
+ session | reserve_called 
+---------+----------------
+ B       | 13:57:30.961
+(1 row)
+
+DO
+--- stderr (notices, warnings, errors) ---
+psql:C:/warehouse-reservations/task2_regression/reg_session_b.sql:47: NOTICE:  PASS (session B): rejected after waiting 00:00:03.622911 with: insufficient stock for product 1: requested 4, available 1
+
+==================== FINAL CHECK (psql exit code 0) ====================
+Pager usage is off.
+--- final stock (expected: on_hand 5, reserved 4, available 1)
+ warehouse |   sku   | on_hand | reserved | available 
+-----------+---------+---------+----------+-----------
+ T-RegRace | SKU-001 |       5 |        4 |         1
+(1 row)
+
+--- reservations (expected: only t-reg-a, pending, 4 units)
+ request_id | status  | units 
+------------+---------+-------
+ t-reg-a    | pending |     4
+(1 row)
+
+DO
+--- stderr (notices, warnings, errors) ---
+psql:C:/warehouse-reservations/task2_regression/reg_check.sql:58: NOTICE:  PASS: final stock on_hand 5, reserved 4, available 1; only t-reg-a exists
+
+REGRESSION PASSED
