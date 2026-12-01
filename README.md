@@ -25,7 +25,7 @@ Environment: Windows, PostgreSQL 18.7, `psql`, port 5433, database `warehouse_tr
 | `PERFORMANCE.md` | Exercise 6: write-up of the plans |
 | `task1_ai_review/` | Exercise 7.1: AI review, reproduced and rejected. Write-up: `task1_ai_review/task1_result.md` |
 | `task2_regression/` | Exercise 7.2: oversell-race regression test with both sessions and the expected final stock. Details: `task2_regression/README.md` |
-| `docs/er_diagram.md` | ER diagram and the constraints behind it |
+| [`docs/er_diagram.png`](docs/er_diagram.png) | ER diagram (constraints are described under [Schema](#schema)) |
 | `.env.example` | Example connection settings (copy to `.env`, never commit `.env`) |
 
 ## Setup
@@ -74,7 +74,9 @@ psql -v ON_ERROR_STOP=1 -f migrations/006_index_shipped_at.sql
 ## Tests
 
 ```powershell
-# Exercise 5 acceptance checks (lines marked EXPECTED ERROR are supposed to fail)
+# Exercise 5 acceptance checks: each check is an assertion; the script stops with
+# "ERROR: FAIL [...]" and a non-zero exit code on the first wrong result, and
+# prints "ALL ACCEPTANCE CHECKS PASSED" only if every check passes
 psql -f acceptance_tests.sql
 
 # Exercise 5 race test, automated as a regression test (Exercise 7.2)
@@ -105,7 +107,9 @@ psql -f perf_report3.sql > perf_after.txt
 
 ## Schema
 
-See `docs/er_diagram.md` for the diagram.
+![ER diagram](docs/er_diagram.png)
+
+The diagram is also available as [`docs/er_diagram.png`](docs/er_diagram.png).
 
 - `reservations`: `request_id` (unique), `warehouse_id`, `status` (`pending`, `shipped` or `cancelled`), `payload_hash`, `created_at`, `shipped_at`, `cancelled_at`.
 - A `CHECK` constraint ties the status to the timestamps: pending has neither timestamp, shipped has `shipped_at`, cancelled has `cancelled_at`.
@@ -145,7 +149,7 @@ When a reservation touches several inventory rows, the rows are always locked in
 - **A replay does not report the status.** Retrying a request ID whose reservation was later cancelled or shipped still returns `replayed = true`, although no stock is held for it any more.
 - **One row per product and warehouse.** All reservations of the same SKU in the same warehouse queue on one inventory row. This is correct but limits throughput for very popular items.
 - **One reservation per transaction.** An error inside `reserve_stock` aborts the caller's whole transaction, so earlier reservations in the same transaction are rolled back too. Call it in its own transaction or use a `SAVEPOINT`.
-- **Report 3 and the Exercise 6 index.** `reports.sql` filters with `(shipped_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN ...`, which cannot use `reservations_shipped_at_idx`. `perf_report3.sql` uses the equivalent range on `shipped_at`, which can. The index therefore helps the range form of the query.
+- **Report 3 and the Exercise 6 index.** Report 3 in `reports.sql` filters with a half-open range on the raw column (`shipped_at >= from_date 00:00 Karachi AND shipped_at < (to_date + 1) 00:00 Karachi`), the same form measured in `perf_report3.sql`, so it can use `reservations_shipped_at_idx`. Wrapping the column in an expression such as `(shipped_at AT TIME ZONE 'Asia/Karachi')::date BETWEEN ...` would select the same rows but prevent the index from being used.
 
 ## Reports (`reports.sql`)
 
