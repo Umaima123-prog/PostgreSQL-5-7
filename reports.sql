@@ -35,8 +35,12 @@ FROM reservations r
 JOIN warehouses w ON w.id = r.warehouse_id
 JOIN reservation_lines l ON l.reservation_id = r.id
 JOIN products p ON p.id = l.product_id
+-- Half-open range on the raw shipped_at column so the planner can use
+-- reservations_shipped_at_idx (partial index WHERE status = 'shipped').
+-- from_date 00:00 to (to_date + 1) 00:00, both as Asia/Karachi local time,
+-- covers the same Karachi calendar days as the old ::date BETWEEN filter.
 WHERE r.status = 'shipped'
-  AND (r.shipped_at AT TIME ZONE 'Asia/Karachi')::date
-      BETWEEN :'from_date'::date AND :'to_date'::date
+  AND r.shipped_at >= (:'from_date'::date)::timestamp AT TIME ZONE 'Asia/Karachi'
+  AND r.shipped_at <  (:'to_date'::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi'
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3;
